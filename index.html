@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>디지털 스탬프 랠리</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Google Fonts: Noto Sans KR -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+    
+    <!-- Canvas Confetti (폭죽 효과 라이브러리) -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+    <style>
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background: linear-gradient(135deg, #fdfbfb 0%, #ebedee 100%);
+            overscroll-behavior-y: none;
+        }
+
+        .glass-card {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.1);
+        }
+
+        /* 스탬프 슬롯 기본 스타일 */
+        .stamp-slot {
+            transition: all 0.3s ease;
+            position: relative;
+        }
+
+        /* 도장 찍히는 애니메이션 */
+        @keyframes stampAnimation {
+            0% {
+                transform: scale(2.5) rotate(-15deg);
+                opacity: 0;
+            }
+            50% {
+                transform: scale(0.8) rotate(5deg);
+                opacity: 1;
+            }
+            100% {
+                transform: scale(1) rotate(0deg);
+                opacity: 1;
+            }
+        }
+
+        .stamp-filled {
+            animation: stampAnimation 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+            background-color: #ff6b6b;
+            color: white;
+            box-shadow: inset 0 -3px 0 rgba(0,0,0,0.2);
+        }
+
+        /* 통통 튀는 버튼 애니메이션 */
+        .btn-bounce:active {
+            transform: scale(0.95);
+        }
+
+        /* 진행률 바 부드러운 전환 */
+        #progress-bar {
+            transition: width 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        /* 커스텀 스크롤바 숨기기 */
+        ::-webkit-scrollbar {
+            display: none;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4 text-gray-800">
+
+    <main class="w-full max-w-md glass-card rounded-3xl overflow-hidden relative">
+        
+        <!-- Header Section -->
+        <header class="p-6 pb-2 text-center relative">
+            <div class="inline-block px-3 py-1 bg-red-100 text-red-500 rounded-full text-xs font-bold tracking-wider mb-2">
+                EVENT
+            </div>
+            <h1 class="text-2xl font-black text-gray-900 mb-1">골목 카페 스탬프 투어</h1>
+            <p class="text-sm text-gray-500 font-medium">스탬프 10개를 모아 아메리카노 무료 쿠폰을 받으세요!</p>
+            
+            <!-- 진행률 표시 (Progress Bar) -->
+            <div class="mt-5 bg-gray-200 rounded-full h-3 w-full overflow-hidden">
+                <div id="progress-bar" class="bg-gradient-to-r from-pink-500 to-red-500 h-full w-0"></div>
+            </div>
+            <p class="text-right text-xs mt-1 text-gray-400 font-bold" id="progress-text">0 / 10</p>
+        </header>
+
+        <!-- Stamp Grid Section -->
+        <section class="p-6 bg-gray-50/50">
+            <div id="stamp-grid" class="grid grid-cols-5 gap-3 sm:gap-4">
+                <!-- JavaScript로 스탬프 슬롯들이 여기에 렌더링됩니다. -->
+            </div>
+        </section>
+
+        <!-- Footer / Action Section -->
+        <footer class="p-6 pt-2 flex flex-col gap-3">
+            <button id="btn-stamp" class="btn-bounce w-full bg-gray-900 text-white font-bold py-4 rounded-2xl shadow-lg flex items-center justify-center gap-2 hover:bg-gray-800 transition-colors">
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="10"></circle>
+                    <path d="M12 8v4l3 3"></path>
+                </svg>
+                스탬프 찍기
+            </button>
+            
+            <div class="flex justify-between items-center mt-2">
+                <button id="btn-reset" class="text-xs text-gray-400 hover:text-gray-600 underline transition-colors px-2 py-1">
+                    기록 초기화
+                </button>
+                <span class="text-xs text-gray-400 flex items-center gap-1">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+                    내 데이터 안전하게 저장됨
+                </span>
+            </div>
+        </footer>
+
+        <!-- 성공 시 나타나는 오버레이 (숨김 상태) -->
+        <div id="success-overlay" class="absolute inset-0 bg-black/80 backdrop-blur-sm hidden flex-col items-center justify-center z-50 text-white p-6 opacity-0 transition-opacity duration-300">
+            <div class="text-6xl mb-4">🎉</div>
+            <h2 class="text-2xl font-black mb-2 text-center">축하합니다!</h2>
+            <p class="text-center text-gray-300 mb-6 leading-relaxed">
+                스탬프 10개를 모두 모으셨습니다.<br>아래 바코드를 직원에게 보여주세요.
+            </p>
+            <div class="bg-white p-4 rounded-xl w-full max-w-[250px] mb-6">
+                <!-- 가짜 바코드 이미지 (CSS로 표현) -->
+                <div class="h-16 w-full flex justify-between">
+                    <div class="w-1 bg-black h-full"></div><div class="w-3 bg-black h-full"></div><div class="w-2 bg-black h-full"></div>
+                    <div class="w-1 bg-black h-full"></div><div class="w-4 bg-black h-full"></div><div class="w-1 bg-black h-full"></div>
+                    <div class="w-2 bg-black h-full"></div><div class="w-2 bg-black h-full"></div><div class="w-1 bg-black h-full"></div>
+                    <div class="w-3 bg-black h-full"></div><div class="w-1 bg-black h-full"></div><div class="w-2 bg-black h-full"></div>
+                </div>
+                <p class="text-center text-black font-mono mt-2 tracking-widest">9382 1029 481</p>
+            </div>
+            <button id="btn-close-overlay" class="btn-bounce bg-white text-black font-bold py-3 px-8 rounded-full shadow-lg">
+                닫기 및 새로 시작
+            </button>
+        </div>
+    </main>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // 상수 및 상태 변수
+            const MAX_STAMPS = 10;
+            const STORAGE_KEY = 'my_digital_stamps';
+            
+            // 로컬 스토리지에서 스탬프 개수를 불러옵니다. 없으면 0.
+            let currentStamps = parseInt(localStorage.getItem(STORAGE_KEY)) || 0;
+            // 비정상적인 데이터 방지
+            if (currentStamps > MAX_STAMPS) currentStamps = MAX_STAMPS;
+            if (currentStamps < 0) currentStamps = 0;
+
+            // DOM 요소
+            const gridContainer = document.getElementById('stamp-grid');
+            const progressBar = document.getElementById('progress-bar');
+            const progressText = document.getElementById('progress-text');
+            const btnStamp = document.getElementById('btn-stamp');
+            const btnReset = document.getElementById('btn-reset');
+            const successOverlay = document.getElementById('success-overlay');
+            const btnCloseOverlay = document.getElementById('btn-close-overlay');
+
+            // SVG 아이콘들
+            const checkIcon = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>`;
+            const giftIcon = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 12 20 22 4 22 4 12"></polyline><rect x="2" y="7" width="20" height="5"></rect><line x1="12" y1="22" x2="12" y2="7"></line><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"></path><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"></path></svg>`;
+
+            
+            // 화면 렌더링 (초기 로드 및 스탬프 찍을 때마다 호출)
+            function renderBoard(isAnimating = false) {
+                // 그리드 초기화
+                gridContainer.innerHTML = '';
+
+                // 진행률 바 업데이트
+                const percentage = (currentStamps / MAX_STAMPS) * 100;
+                progressBar.style.width = `${percentage}%`;
+                progressText.innerText = `${currentStamps} / ${MAX_STAMPS}`;
+
+                // 스탬프 10개 생성
+                for (let i = 0; i < MAX_STAMPS; i++) {
+                    const slot = document.createElement('div');
+                    const isCompleted = i < currentStamps;
+                    const isLastAdded = isAnimating && (i === currentStamps - 1);
+                    const isFinalSlot = i === MAX_STAMPS - 1;
+
+                    // 기본 슬롯 스타일 (정사각형 비율을 위해 aspect-square 사용)
+                    slot.className = `stamp-slot aspect-square rounded-full flex items-center justify-center text-xl font-bold`;
+
+                    if (isCompleted) {
+                        // 도장이 찍힌 상태
+                        if (isLastAdded) {
+                            // 방금 찍은 도장은 애니메이션 클래스 추가
+                            slot.classList.add('stamp-filled');
+                        } else {
+                            // 기존에 찍혀있던 도장은 애니메이션 없이 정적 스타일 유지
+                            slot.classList.add('bg-red-500', 'text-white');
+                            slot.style.boxShadow = "inset 0 -3px 0 rgba(0,0,0,0.2)";
+                        }
+                        // 마지막 스탬프는 선물모양, 나머지는 체크모양
+                        slot.innerHTML = isFinalSlot ? giftIcon : checkIcon;
+                    } else {
+                        // 비어있는 상태
+                        slot.classList.add('border-2', 'border-dashed', 'border-gray-300', 'text-gray-300', 'bg-white');
+                        slot.innerHTML = isFinalSlot ? giftIcon : (i + 1);
+                    }
+
+                    gridContainer.appendChild(slot);
+                }
+
+                // 버튼 상태 변경
+                if (currentStamps >= MAX_STAMPS) {
+                    btnStamp.innerHTML = '보상 받기 완료!';
+                    btnStamp.classList.add('opacity-50', 'cursor-not-allowed');
+                    btnStamp.disabled = true;
+                    
+                    // 마지막 도장을 찍은 직후라면 약간의 지연 후 성공 화면 띄우기
+                    if (isAnimating) {
+                        setTimeout(showSuccessOverlay, 800);
+                    } else {
+                        // 이미 10개인 상태로 새로고침 했다면 바로 성공 화면 (선택사항)
+                        // showSuccessOverlay(); 
+                    }
+                } else {
+                    btnStamp.innerHTML = `
+                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M12 8v4l3 3"></path></svg>
+                        스탬프 찍기
+                    `;
+                    btnStamp.classList.remove('opacity-50', 'cursor-not-allowed');
+                    btnStamp.disabled = false;
+                }
+            }
+
+            
+            // 성공 오버레이 표시 및 폭죽 효과
+            function showSuccessOverlay() {
+                successOverlay.classList.remove('hidden');
+                // reflow 강제 발생 후 opacity 변경으로 애니메이션 적용
+                void successOverlay.offsetWidth;
+                successOverlay.classList.remove('opacity-0');
+                successOverlay.classList.add('opacity-100');
+
+                // Confetti (폭죽) 효과
+                var duration = 3 * 1000;
+                var animationEnd = Date.now() + duration;
+                var defaults = { startVelocity: 30, spread: 360, ticks: 60, zIndex: 100 };
+
+                function randomInRange(min, max) {
+                    return Math.random() * (max - min) + min;
+                }
+
+                var interval = setInterval(function() {
+                    var timeLeft = animationEnd - Date.now();
+
+                    if (timeLeft <= 0) {
+                        return clearInterval(interval);
+                    }
+
+                    var particleCount = 50 * (timeLeft / duration);
+                    confetti(Object.assign({}, defaults, { particleCount,
+                        origin: { x: randomInRange(0.1, 0.3), y: Math.random() - 0.2 }
+                    }));
+                    confetti(Object.assign({}, defaults, { particleCount,
+                        origin: { x: randomInRange(0.7, 0.9), y: Math.random() - 0.2 }
+                    }));
+                }, 250);
+            }
+
+            // 스탬프 추가 함수
+            function addStamp() {
+                if (currentStamps < MAX_STAMPS) {
+                    // 원래는 QR스캔이나 위치 인증 등 로직이 들어가는 부분입니다.
+                    // 시뮬레이션을 위해 버튼을 약간 딜레이 시킵니다.
+                    btnStamp.disabled = true;
+                    btnStamp.innerHTML = `<svg class="animate-spin h-5 w-5 mr-3" viewBox="0 0 24 24" fill="none"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg> 확인중...`;
+                    
+                    setTimeout(() => {
+                        currentStamps++;
+                        localStorage.setItem(STORAGE_KEY, currentStamps);
+                        renderBoard(true); // isAnimating = true
+                    }, 400); // 0.4초 딜레이
+                }
+            }
+
+            // 초기화 함수
+            function resetStamps() {
+                currentStamps = 0;
+                localStorage.setItem(STORAGE_KEY, currentStamps);
+                renderBoard(false);
+                
+                // 오버레이 숨기기
+                successOverlay.classList.remove('opacity-100');
+                successOverlay.classList.add('opacity-0');
+                setTimeout(() => {
+                    successOverlay.classList.add('hidden');
+                }, 300); // 애니메이션 시간 대기
+            }
+
+            // 이벤트 리스너 등록
+            btnStamp.addEventListener('click', addStamp);
+            btnReset.addEventListener('click', () => {
+                if(confirm('정말 스탬프 기록을 모두 지우시겠습니까?')) {
+                    resetStamps();
+                }
+            });
+            btnCloseOverlay.addEventListener('click', resetStamps);
+
+            // 앱 시작 시 초기 렌더링
+            renderBoard(false);
+        });
+    </script>
+</body>
+</html>
